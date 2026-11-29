@@ -4,7 +4,7 @@ r"""타이틀 로고·都来 판 — 하스피 제작 한글 그림(1500×1049)�
   python tools/gfx_title_torai.py → work/gfx/title_torai/미리보기_{토라이,타이틀}.png (원본 | 한글, 3배)"""
 import os, struct, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 
 def _dil(m):
@@ -108,3 +108,20 @@ if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     a, b, pal, m = torai(); sheet(a, b, pal, os.path.join(G, '미리보기_토라이_4.png')); print('토라이 교체 화소', int(m.sum()))
     a, b, pal, m = title(); sheet(a, b, pal, os.path.join(G, '미리보기_타이틀_4.png')); print('타이틀 교체 화소', int(m.sum()))
+
+
+# ---------- 토라이 첫 등장 음성(APK 143 «また！また！タイムストッピング！», 문자열 없음) 자막 — 정지 화면 그림에만(하스피 11-29 «첫번째 그림만») ----------
+SUB_TEXT = '또! 또! 타임 스토핑!'
+SUB_FONT = (r'C:\claude\utils\font\nanum-gothic\NanumGothicBold.ttf', 11)   # 오프닝 자막과 같은 글꼴
+SUB_Y, SUB_WHITE, SUB_BLACK = 204, 127, 125                               # 팔레트 가장 밝은 색·어두운 색(원본 그림에 쓰인 색)
+
+
+def add_sub(idx):
+    f = ImageFont.truetype(*SUB_FONT)
+    im = Image.new('1', (320, 20), 0); d = ImageDraw.Draw(im); d.fontmode = '1'
+    w = d.textlength(SUB_TEXT, font=f); d.text(((320 - w) // 2, 2), SUB_TEXT, font=f, fill=1)
+    a = np.array(im, bool); o = np.zeros_like(a)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1): o |= np.roll(np.roll(a, dy, 0), dx, 1)
+    out = idx.copy(); reg = out[SUB_Y:SUB_Y + 20]; reg[o] = SUB_BLACK; reg[a] = SUB_WHITE
+    return out

@@ -66,7 +66,7 @@ def layout(t, src, voice, log, errs, i):
     nl = '{0A}' if voice else NL_N
     newp = []; changed = False
     # ★쪽 = 줄바꿈 바로 뒤 {FF} 에서만(일반 대사). 줄 안 {FF} 는 박자 코드 — 예전엔 모든 {FF} 에서 잘라 조각마다 폭을 재서 긴 음성 줄을 놓침(11-29 «지켜 줘 / !»)
-    pages = [t] if voice else re.split(r'(?<=\n)\{FF\}', t)
+    pages = [t] if voice else re.split(r'(?<=\\n)\{FF\}', t)
     for pg in pages:
         lines = BRK.split(pg); trail = pg.endswith(NL_N) or pg.endswith('{0A}')
         if trail: lines = lines[:-1]

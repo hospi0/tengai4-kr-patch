@@ -25,7 +25,7 @@ def blobs():
     m = open(os.path.join(ROOT, 'work', 'a02_m46.bin'), 'rb').read()
     _, new, _, _ = GT.torai()
     full = np.frombuffer(m[0x4a84:0x4a84 + 512 * 224], np.uint8).reshape(224, 512).copy()
-    full[:, :320] = new
+    full[:, :320] = GT.add_sub(new)                      # 정지 화면에만 음성 자막(깃발 텍스처는 아래에서 자막 없이)
     out.append((m[0x4a84:0x4a84 + 512 * 224], full.tobytes(), '都来 판', 1))
     # 같은 그림의 «깃발» 텍스처 사본(하스피 11-29 «동영상보다는 폴리곤 텍스쳐») — 모듈 +0x24A84 = u16 가로 320·세로 224 + 8bpp 32×16 칸 140개(가로 10칸, 줄 우선)
     #   0x06080528 이 칸마다 팔레트(+0x4884)로 RGB 바꿔 VDP1 변형 스프라이트 텍스처로 올림 → 첫 비트맵만 바꾸면 깃발은 원본 都来
