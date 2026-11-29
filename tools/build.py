@@ -432,10 +432,12 @@ def build(stress=False):
         s = S[i]
         try:
             t = layout(t, s['t'], s['nl'] == '0A', lay, errs, i)
+            if i in ITEM_NAMES:                  # 소지품 목록 0x060BA45C: 이름을 2바이트씩 6칸(12B) 복사·모자란 칸 8140(12px) 채움 + x%02d, 지우개 = 8140×8(96px).
+                # 반각(0x20·영숫자 8px)이 섞이면 칸 수가 어긋나 x01 이 지우개 밖으로 → 이름은 전각만(띄어쓰기 8140, 영숫자 전각)·6칸 이하 (빌드 25, 하스피 «반칸남음»)
+                t = ''.join('　' if c == ' ' else chr(ord(c) + 0xFEE0) if '!' <= c <= '~' else c for c in t)
+                if len(t) > 6: raise BuildError('소지품 이름 %d칸 > 6칸 — 목록에서 잘림' % len(t))
             e_ = encode(t, km, s['nl'] == '0A', s['t'])
-            if i in ITEM_NAMES:                  # 소지품 목록 0x060BA45C: 이름을 2바이트씩 6칸(12B) 복사·모자란 칸은 8140 채움 → 홀수면 끝에 0x20(안 하면 8140 한 칸 더 붙어 x01 이 지우개 8칸 밖으로)
-                if len(e_) > 12: raise BuildError('소지품 이름 %dB > 12B(6칸) — 목록에서 잘림' % len(e_))
-                if len(e_) % 2: e_ += b' '
+            if i in ITEM_NAMES and len(e_) != 2 * len(t): raise BuildError('소지품 이름에 반각 바이트 %r' % e_)
             newb[i] = e_ + b'\0'
         except BuildError as e: errs.append('id %d: %s' % (i, e))
     cdir = os.path.join(ROOT, 'work', 'check'); os.makedirs(cdir, exist_ok=True)
