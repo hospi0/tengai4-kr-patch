@@ -204,6 +204,10 @@ def patch_font(krnl, km):
     return bytes(k)
 
 
+# 소지품 목록에 나오는 이름(장비·소모·중요 표) — work/review/item_name_ids.txt (2026-11-29)
+ITEM_NAMES = {int(l.split('\t')[0]) for l in open(os.path.join(ROOT, 'work', 'review', 'item_name_ids.txt'), encoding='utf-8') if l[:1].isdigit()}
+
+
 # ---------- 인코딩 ----------
 def encode(t, km, voice, src):
     t = to_full_punct(t)                                         # 문장부호 전부 전각 칸(갈무리 그림)
@@ -428,7 +432,11 @@ def build(stress=False):
         s = S[i]
         try:
             t = layout(t, s['t'], s['nl'] == '0A', lay, errs, i)
-            newb[i] = encode(t, km, s['nl'] == '0A', s['t']) + b'\0'
+            e_ = encode(t, km, s['nl'] == '0A', s['t'])
+            if i in ITEM_NAMES:                  # 소지품 목록 0x060BA45C: 이름을 2바이트씩 6칸(12B) 복사·모자란 칸은 8140 채움 → 홀수면 끝에 0x20(안 하면 8140 한 칸 더 붙어 x01 이 지우개 8칸 밖으로)
+                if len(e_) > 12: raise BuildError('소지품 이름 %dB > 12B(6칸) — 목록에서 잘림' % len(e_))
+                if len(e_) % 2: e_ += b' '
+            newb[i] = e_ + b'\0'
         except BuildError as e: errs.append('id %d: %s' % (i, e))
     cdir = os.path.join(ROOT, 'work', 'check'); os.makedirs(cdir, exist_ok=True)
     with open(os.path.join(cdir, '자동줄바꿈.tsv'), 'w', encoding='utf-8') as f:
