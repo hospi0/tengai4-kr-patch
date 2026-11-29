@@ -408,6 +408,10 @@ def xpool_runs(S, tr, krnl, km):
     return runs
 
 GFX = {}
+BSUB = {}
+# 커널 테두리 루틴 0x0601E7E8 가로 번짐 반복문(16 명령, 같은 길이): v = out[r]|g[r] 로 번지게, out[r] = (v|v<<1|v>>1) & ~g[r]
+OUTLINE_FIX = (0x0601E7E8, '61616DDD62D3420063D34321223B212B261135E26371633762612239 8FEA2621'.replace(' ', ''),
+               '61712D1B6DDD61D362D3420063D34321223B212B637163372139 35E28FEA2611'.replace(' ', ''))
 NO_GFX = '--no-gfx' in sys.argv
 DONOR_RE = re.compile(r'^(EVP |[a-z]{3,4}[0-9]{3} |\? )')
 
@@ -426,6 +430,19 @@ def build(stress=False):
             tr[i] = (body + toks) if s['kind'] == '포인터' else body[:max(1, len(u))]
     km, ncand, nkeep = assign(S, tr, krnl)
     XPOOL['runs'] = xpool_runs(S, tr, krnl, km); XPOOL['data'] = []; XPOOL['index'] = {}
+    BSUB.clear()
+    if not stress and '--no-battlesub' not in sys.argv:                    # 전투 음성 188~190 자막 훅(tools/battlesub.py) — 스텁·문장은 커널 여분 풀 맨 큰 구간 앞(4 정렬)
+        import battlesub
+        run = max(XPOOL['runs'], key=lambda r: r[1]); a0 = (run[0] + 3) & ~3
+        blob, sa = battlesub.make(a0, lambda x: encode(x, km, True, ''))
+        if a0 + len(blob) > run[0] + run[1]: raise BuildError('전투 자막 훅 %d B 가 여분 풀 구간에 안 들어감' % len(blob))
+        XPOOL['data'].append((a0, blob)); run[1] -= a0 + len(blob) - run[0]; run[0] = a0 + len(blob)
+        BSUB['stub'] = sa; print('  전투 음성 자막 훅: 스텁 @%#x (%d B)' % (sa, len(blob)))
+        run = max(XPOOL['runs'], key=lambda r: r[1]); a0 = (run[0] + 3) & ~3          # 전투 메시지 이름: 압축(버튼용) → 보통 이름(docs §29)
+        blob, sa = battlesub.make_namefix(a0, lambda x: encode(x, km, False, ''), SQUEEZE, km)
+        if a0 + len(blob) > run[0] + run[1]: raise BuildError('전투 이름 훅 %d B 가 여분 풀 구간에 안 들어감' % len(blob))
+        XPOOL['data'].append((a0, blob)); run[1] -= a0 + len(blob) - run[0]; run[0] = a0 + len(blob)
+        BSUB['namefix'] = sa; print('  전투 메시지 이름 훅: 스텁 @%#x (%d B)' % (sa, len(blob)))
     print('번역 %d줄 · 한글 %d자 · 쓸 수 있는 한자 칸 %d (예약 %d)' % (len(tr), len(km), ncand, nkeep))
     newb = {}; errs = []; lay = []
     for i, t in tr.items():
@@ -436,6 +453,9 @@ def build(stress=False):
                 # 반각(0x20·영숫자 8px)이 섞이면 칸 수가 어긋나 x01 이 지우개 밖으로 → 이름은 전각만(띄어쓰기 8140, 영숫자 전각)·6칸 이하 (빌드 25, 하스피 «반칸남음»)
                 t = ''.join('　' if c == ' ' else chr(ord(c) + 0xFEE0) if '!' <= c <= '~' else c for c in t)
                 if len(t) > 6: raise BuildError('소지품 이름 %d칸 > 6칸 — 목록에서 잘림' % len(t))
+            if 528 <= i <= 681 and '\n' not in s['t'] and '{' not in s['t']:   # 마법·오의·합체기 설명 칸 = 원문 16칸 192px(전각·한글 12, 반각 8) — 하스피 «넘침» 11-29
+                def wpx(x): x = TOK.sub('', PUNCT_SP.sub(r'\1\2', to_full_punct(x))); return sum(8 if ord(c) < 0x80 or 0xFF61 <= ord(c) <= 0xFF9F else 12 for c in x)
+                if wpx(s['t']) <= 192 < wpx(t): raise BuildError('설명 칸 %dpx > 192px' % wpx(t))
             e_ = encode(t, km, s['nl'] == '0A', s['t'])
             if i in ITEM_NAMES and len(e_) != 2 * len(t): raise BuildError('소지품 이름에 반각 바이트 %r' % e_)
             newb[i] = e_ + b'\0'
@@ -488,6 +508,10 @@ def build(stress=False):
                 import voicesub
                 nm, sa, ca, ls, lc = voicesub.patch(nm)
                 print('  오프닝 자막 훅: .spr @%#x (%d B) · 스텁 @%#x (%d B)' % (sa, ls, ca, lc))
+            if fn == 'BATTLE.BIN' and k == 0 and BSUB:                     # 전투 음성 188~190 자막 훅 리터럴
+                import battlesub
+                try: nm = battlesub.patch_namefix(battlesub.patch(nm, BSUB['stub']), BSUB['namefix']); stat['전투 음성 자막 훅'] += 1
+                except ValueError as e: raise BuildError('%s %s' % (dn, e))
             if fn == 'SUBGAME.BIN' and k == 4 and not NO_GFX:              # 입력판 칸 표 112×7B → 한글 코드(gfx_minigame.board_cells 순서)
                 nm = bytearray(nm); T = 0xA6DE
                 if nm[T + 7:T + 9] != bytes.fromhex('82a2') or nm[T + 784:T + 786] != bytes.fromhex('ffff'): raise BuildError('%s SUBGAME#4 입력판 표 자리 다름' % dn)
@@ -554,6 +578,10 @@ def build(stress=False):
         kp = bytearray(patch_font(krnl, km))
         for a, b in XPOOL['data']: kp[a - 0x06010000:a - 0x06010000 + len(b)] = b      # 여분 풀 문장(빈 한자 칸 그림 자리)
         if XPOOL['data']: print('  커널 여분 풀(빈 한자 칸): 문장 %d · %d B' % (len(XPOOL['data']), sum(len(b) for a, b in XPOOL['data'])))
+        if '--no-outline-fix' not in sys.argv:          # 테두리 글씨: 원래는 (윗줄|아랫줄)만 좌우로 번지게 해 가로획 끝 좌우 테두리가 빠짐 → 글자 줄도 넣음(docs §28, 하스피 11-29)
+            o = OUTLINE_FIX[0] - 0x06010000; old, new = (bytes.fromhex(x) for x in OUTLINE_FIX[1:])
+            if kp[o:o + len(old)] != old: raise BuildError('0KRNL 테두리 루틴 %#x 자리 다름' % OUTLINE_FIX[0])
+            kp[o:o + len(new)] = new; print('  테두리 글씨 루틴 고침 @%#x (%d B)' % (OUTLINE_FIX[0], len(new)))
         kp = bytes(kp)
         outfiles[1]['0KRNL.BIN'] = kp; outfiles[2]['0KRNL.BIN'] = kp
         assert open(os.path.join(ROOT, 'work', 'disc2', '0KRNL.BIN'), 'rb').read() == krnl, '2장 0KRNL 이 1장과 다름'
@@ -563,7 +591,7 @@ def build(stress=False):
         grow = sum(max(0, len(v) - len(read_pack('disc%d' % n, f))) for f, v in outfiles[n].items())
         print('  %d장: 바뀐 파일 %d · 커진 바이트 %d' % (n, len(outfiles[n]), grow))
     print('  그림 사본 %d곳 (포인터 없어 둔 곳 %d)' % (stat['그림 사본'], stat['그림 사본(포인터 없음, 둠)']))
-    print('  고정 길이 복사 늘림 %d곳 (FIXCOPY_GROW) · 입력판 표 %d곳 · 버튼 이름 압축 %d곳 · 넓은 칸 판정 끔 %d곳' % (stat['고정 복사 늘림'], stat['입력판 표'], stat['버튼 이름 압축'], stat['넓은 칸 판정 끔']))
+    print('  고정 길이 복사 늘림 %d곳 (FIXCOPY_GROW) · 입력판 표 %d곳 · 버튼 이름 압축 %d곳 · 넓은 칸 판정 끔 %d곳 · 전투 음성 자막 훅 %d곳' % (stat['고정 복사 늘림'], stat['입력판 표'], stat['버튼 이름 압축'], stat['넓은 칸 판정 끔'], stat['전투 음성 자막 훅']))
     if not tr and NO_GFX:
         assert not any(outfiles.values()), '번역 0줄인데 바뀐 파일이 있음'
         print('  되돌림 검산: 번역 0줄 → 결과 = 원본 ✅')
