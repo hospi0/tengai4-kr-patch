@@ -161,7 +161,8 @@ def codes_of(t):
 # 전투 명령 버튼(두 칸)의 이름 — 세 글자를 Galmuri11 Condensed 로 24px 에 그려 왼/오 반쪽 글자 2개(하스피 11-29 «이름 넘침 해결»)
 # ★실제 버튼 = 전투 캐릭터 기록 +0 이름 포인터(0x0608CAD2) ← 파티 이름 표 0x34584(ids 67~77, 0x44D70·0x44D7C·0x44DA0 이 가리킴). 0x30A68 은 개발용 메뉴 사본이었음(11-29 실기 «적용 안 됨») — 이 표는 전투 메시지 이름에도 쓰일 수 있어 그땐 좁은 글자로 보임
 SQUEEZE = {'라이진': '\ue000\ue001', '유메미': '\ue002\ue003', '세이야': '\ue004\ue005', '에이스': '\ue006\ue007'}
-BTN_COPY = {('BATTLE.BIN', 0, 0x34584): '라이진', ('BATTLE.BIN', 0, 0x3459C): '유메미', ('BATTLE.BIN', 0, 0x345B4): '세이야', ('BATTLE.BIN', 0, 0x345A4): '에이스'}
+BTN_COPY = {('BATTLE.BIN', 0, 0x302FC): '라이진', ('BATTLE.BIN', 0, 0x30304): '유메미', ('BATTLE.BIN', 0, 0x3032C): '세이야',   # ★캐릭터 기록 이름 = 0x3B6C4 표 → 0x302FC 묶음(11-29 스테이트 확인)
+            ('BATTLE.BIN', 0, 0x34584): '라이진', ('BATTLE.BIN', 0, 0x3459C): '유메미', ('BATTLE.BIN', 0, 0x345B4): '세이야', ('BATTLE.BIN', 0, 0x345A4): '에이스'}
 GAL_COND = ImageFont.truetype(r'C:\claude\utils\font\Galmuri-v2.40.3\Galmuri11-Condensed.ttf', 12)
 
 
