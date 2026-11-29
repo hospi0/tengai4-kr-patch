@@ -123,6 +123,9 @@ def font_ok(krnl, code):
     return 0x8100 <= code <= 0x987E and struct.unpack_from('>H', krnl, TAB + 2 * (code - 0x8100))[0] >= 0x100
 
 
+GLYPH_PIX = {'쓰': [(5, 1), (6, 1)]}     # han_inset 이 열을 빼며 지운 획 채움 — 쓰 ㅆ 왼쪽 아래(하스피 11-29, 미리보기 work/gfx/쓰_지금왼쪽_고침오른쪽.png)
+
+
 def han_inset(a):
     """한글 잉크를 1~10열 안으로(세로 그대로)(하스피 11-29 «글자 테두리 좌우가 잘림» → «이젠 위아래가 잘림») — 전투 글씨 테두리가 12px 칸 밖으로 못 나가서
     가장자리에 닿은 획은 테두리가 잘리고 옆 글자와 붙음. 폭이 10 넘으면 지워도 모양이 덜 변하는 열 하나 빼고 1열에 놓음."""
@@ -145,6 +148,7 @@ def glyph18(ch, dx=0, dy=0):
     a = np.array(im) > 0
     if a[:, 12:].any() or a[0].any() or a[13:].any(): raise BuildError('갈무리11 «%s» 가 12×12 밖으로 나감' % ch)
     if is_han(ch): a = han_inset(a)
+    for y, x in GLYPH_PIX.get(ch, ()): a[1 + y, x] = True          # 글자별 화소 손질(글자 안 행·열)
     return int(''.join('1' if a[y, x] else '0' for y in range(1, 13) for x in range(12)), 2).to_bytes(18, 'big')
 
 
@@ -449,7 +453,7 @@ def build(stress=False):
         s = S[i]
         try:
             t = layout(t, s['t'], s['nl'] == '0A', lay, errs, i)
-            if i in ITEM_NAMES:                  # 소지품 목록 0x060BA45C: 이름을 2바이트씩 6칸(12B) 복사·모자란 칸 8140(12px) 채움 + x%02d, 지우개 = 8140×8(96px).
+            if i in ITEM_NAMES and "--no-itemname" not in sys.argv:                  # 소지품 목록 0x060BA45C: 이름을 2바이트씩 6칸(12B) 복사·모자란 칸 8140(12px) 채움 + x%02d, 지우개 = 8140×8(96px).
                 # 반각(0x20·영숫자 8px)이 섞이면 칸 수가 어긋나 x01 이 지우개 밖으로 → 이름은 전각만(띄어쓰기 8140, 영숫자 전각)·6칸 이하 (빌드 25, 하스피 «반칸남음»)
                 t = ''.join('　' if c == ' ' else chr(ord(c) + 0xFEE0) if '!' <= c <= '~' else c for c in t)
                 if len(t) > 6: raise BuildError('소지품 이름 %d칸 > 6칸 — 목록에서 잘림' % len(t))
@@ -457,7 +461,7 @@ def build(stress=False):
                 def wpx(x): x = TOK.sub('', PUNCT_SP.sub(r'\1\2', to_full_punct(x))); return sum(8 if ord(c) < 0x80 or 0xFF61 <= ord(c) <= 0xFF9F else 12 for c in x)
                 if wpx(s['t']) <= 192 < wpx(t): raise BuildError('설명 칸 %dpx > 192px' % wpx(t))
             e_ = encode(t, km, s['nl'] == '0A', s['t'])
-            if i in ITEM_NAMES and len(e_) != 2 * len(t): raise BuildError('소지품 이름에 반각 바이트 %r' % e_)
+            if i in ITEM_NAMES and "--no-itemname" not in sys.argv and len(e_) != 2 * len(t): raise BuildError('소지품 이름에 반각 바이트 %r' % e_)
             newb[i] = e_ + b'\0'
         except BuildError as e: errs.append('id %d: %s' % (i, e))
     cdir = os.path.join(ROOT, 'work', 'check'); os.makedirs(cdir, exist_ok=True)
