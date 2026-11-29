@@ -14,7 +14,7 @@ import review as RV
 sys.stdout.reconfigure(encoding='utf-8')
 SRC = os.path.join(ROOT, 'my files', '번역'); DST = os.path.join(ROOT, 'work', 'tsv'); OUTR = os.path.join(ROOT, 'work', 'review')
 FFRUN = re.compile(r'(?:\{FF\}|　)*\{FF\}(?:\{FF\}|　)*')
-NAME_FIX = [('洋館', '양관', '양옥집', None),   # 하스피 11-29 «언덕 위의 양옥집»
+NAME_FIX = [('洋館', '양관', '양옥집', None), ('マグー', '마구', '마그', None),   # 하스피 11-29 «언덕 위의 양옥집»
             ('雷神', '뇌신', '라이진', '雷神波'), ('火門', '화문', '카몬', None), ('火門', '가몬', '카몬', None),
             ('都来', '도래', '토라이', None), ('都来', '도라이', '토라이', None), ('都来', '트라이', '토라이', None),
             ('カルベ', '카르베', '카루베', None), ('カルベ', '칼베', '카루베', None), ('ドラクロア', '드라크루아', '드라크로아', None), ('ベラドンナ', '벨라도나', '벨라돈나', None),

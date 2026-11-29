@@ -123,10 +123,28 @@ def font_ok(krnl, code):
     return 0x8100 <= code <= 0x987E and struct.unpack_from('>H', krnl, TAB + 2 * (code - 0x8100))[0] >= 0x100
 
 
+def han_inset(a):
+    """한글 잉크를 1~10열 안으로(세로 그대로)(하스피 11-29 «글자 테두리 좌우가 잘림» → «이젠 위아래가 잘림») — 전투 글씨 테두리가 12px 칸 밖으로 못 나가서
+    가장자리에 닿은 획은 테두리가 잘리고 옆 글자와 붙음. 폭이 10 넘으면 지워도 모양이 덜 변하는 열 하나 빼고 1열에 놓음."""
+    g = a[1:13, :12]; xs = np.nonzero(g.any(0))[0]; ys = np.nonzero(g.any(1))[0]
+    if not len(xs): return a
+    b = g[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    def cut(b):   # 지울 줄(행) 고르기: 지워도 안 변하는 줄(앞 줄과 같음) 우선 · 획이 사라지는 칸(위아래에 없는 잉크)·획이 붙는 칸(빈 줄 사이 위아래 잉크) 벌점
+        def pen(r):
+            p, c, n = b[r - 1], b[r], b[r + 1]
+            return int((c & ~p & ~n).sum()) * 3 + int((~c & p & n).sum()) * 3 + int((c != p).sum())
+        return min(range(1, b.shape[0] - 1), key=pen)
+    while b.shape[1] > 10: b = np.delete(b, cut(b.T), 1)
+    # 세로는 그대로 — 실기 화면에서 위아래 테두리는 칸 밖(줄 간격)까지 그려짐(11-29 확대 확인), 줄이면 «를·물» 뭉개짐
+    out = np.zeros_like(a); y0 = 1 + ys.min(); out[y0:y0 + b.shape[0], 1:1 + b.shape[1]] = b
+    return out
+
+
 def glyph18(ch, dx=0, dy=0):
     im = Image.new('L', (16, 16), 0); dr = ImageDraw.Draw(im); dr.fontmode = '1'; dr.text((dx, dy), ch, font=GAL, fill=255)
     a = np.array(im) > 0
     if a[:, 12:].any() or a[0].any() or a[13:].any(): raise BuildError('갈무리11 «%s» 가 12×12 밖으로 나감' % ch)
+    if is_han(ch): a = han_inset(a)
     return int(''.join('1' if a[y, x] else '0' for y in range(1, 13) for x in range(12)), 2).to_bytes(18, 'big')
 
 
@@ -141,9 +159,9 @@ def codes_of(t):
 
 
 # 전투 명령 버튼(두 칸)의 이름 — 세 글자를 Galmuri11 Condensed 로 24px 에 그려 왼/오 반쪽 글자 2개(하스피 11-29 «이름 넘침 해결»)
-# 버튼 = BATTLE.BIN#0 0x30A68 이름 묶음(攻撃·魔法·奥義·道具 바로 뒤, 雷神 夢見 ＡＣＥ 夕能 火門 禅剛) — 대사·메뉴 이름(다른 사본)은 그대로
-SQUEEZE = {'라이진': '\ue000\ue001', '유메미': '\ue002\ue003'}
-BTN_COPY = {('BATTLE.BIN', 0, 0x30A68): '라이진', ('BATTLE.BIN', 0, 0x30A70): '유메미'}
+# ★실제 버튼 = 전투 캐릭터 기록 +0 이름 포인터(0x0608CAD2) ← 파티 이름 표 0x34584(ids 67~77, 0x44D70·0x44D7C·0x44DA0 이 가리킴). 0x30A68 은 개발용 메뉴 사본이었음(11-29 실기 «적용 안 됨») — 이 표는 전투 메시지 이름에도 쓰일 수 있어 그땐 좁은 글자로 보임
+SQUEEZE = {'라이진': '\ue000\ue001', '유메미': '\ue002\ue003', '세이야': '\ue004\ue005', '에이스': '\ue006\ue007'}
+BTN_COPY = {('BATTLE.BIN', 0, 0x34584): '라이진', ('BATTLE.BIN', 0, 0x3459C): '유메미', ('BATTLE.BIN', 0, 0x345B4): '세이야', ('BATTLE.BIN', 0, 0x345A4): '에이스'}
 GAL_COND = ImageFont.truetype(r'C:\claude\utils\font\Galmuri-v2.40.3\Galmuri11-Condensed.ttf', 12)
 
 

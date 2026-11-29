@@ -27,6 +27,13 @@ def blobs():
     full = np.frombuffer(m[0x4a84:0x4a84 + 512 * 224], np.uint8).reshape(224, 512).copy()
     full[:, :320] = new
     out.append((m[0x4a84:0x4a84 + 512 * 224], full.tobytes(), '都来 판', 1))
+    # 같은 그림의 «깃발» 텍스처 사본(하스피 11-29 «동영상보다는 폴리곤 텍스쳐») — 모듈 +0x24A84 = u16 가로 320·세로 224 + 8bpp 32×16 칸 140개(가로 10칸, 줄 우선)
+    #   0x06080528 이 칸마다 팔레트(+0x4884)로 RGB 바꿔 VDP1 변형 스프라이트 텍스처로 올림 → 첫 비트맵만 바꾸면 깃발은 원본 都来
+    T = 0x24A88; tiles = np.ascontiguousarray(new.reshape(14, 16, 10, 32).transpose(0, 2, 1, 3)).tobytes()
+    assert m[0x24A84:0x24A88] == bytes.fromhex('014000e0') and len(tiles) == 140 * 512
+    orig_t = np.frombuffer(m[T:T + 140 * 512], np.uint8).reshape(14, 10, 16, 32).transpose(0, 2, 1, 3).reshape(224, 320)
+    assert (orig_t == np.frombuffer(m[0x4a84:0x4a84 + 512 * 224], np.uint8).reshape(224, 512)[:, :320]).all(), '깃발 칸 사본 ≠ 첫 비트맵'
+    out.append((m[T:T + 140 * 512], tiles, '都来 깃발 텍스처(칸 순서)', 1))
     return out
 
 
