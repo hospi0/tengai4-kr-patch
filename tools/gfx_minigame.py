@@ -223,10 +223,10 @@ def board_cells():
     for r in range(7):
         for c in range(5): out.append((r, 0, c, syl(r, V5[c])))
         for c in range(5): out.append((r, 1, c, syl(r + 7, V5[c])))
-        for c in range(3): out.append((r, 2, c, syl(r, V3[c])))   # 넓은 칸(원래 りゃ 꼴) — 입력 2칸 먹는 판정은 빌더가 코드에서 끔(build.WIDE_CELL_OFF)
-        for c in range(3): out.append((r, 3, c, syl(r + 7, V3[c])))
+        for c in range(3): out.append((r, 2, c, BLANK))           # ★넓은 칸(원래 りゃ 꼴 두 글자) = 입력 2칸 먹음 → 비움(하스피 11-29 «못하겠으면 두 글자짜리 없애»)
+        for c in range(3): out.append((r, 3, c, BLANK))
     # ★105번 칸(6줄 둘째 묶음 다섯째) = 원래 빈칸(전각 공백 8140) — 입력 버퍼가 8140 으로 차 있고 표에서 찾아 칸으로 씀 → 한글 넣으면 빈 칸이 그 글자로 보임(11-29 «안 눌러도 호»)
-    out[105] = (6, 1, 4, BLANK); out[6 * 16 + 14] = (6, 3, 1, '호')      # 호 → 흐 자리
+    out[105] = (6, 1, 4, BLANK)
     return out
 BLANK = '　'
 
