@@ -15,14 +15,14 @@ sys.stdout.reconfigure(encoding='utf-8')
 SRC = os.path.join(ROOT, 'my files', '번역'); DST = os.path.join(ROOT, 'work', 'tsv'); OUTR = os.path.join(ROOT, 'work', 'review')
 FFRUN = re.compile(r'(?:\{FF\}|　)*\{FF\}(?:\{FF\}|　)*')
 NAME_FIX = [('洋館', '양관', '양옥집', None), ('マグー', '마구', '마그', None),   # 하스피 11-29 «언덕 위의 양옥집»
-            ('狩人のナイフ', '사냥꾼의 나이프', '사냥꾼 나이프', None), ('プラチナの杖', '플래티넘 지팡이', '백금 지팡이', None), ('馬鹿の腹巻', '바보의 배두렁이', '바보 배두렁이', None), ('月影の胴', '달그림자의 흉갑', '달그림자 흉갑', None), ('カツオブシ鎧', '가쓰오부시 갑옷', '가쓰오부시갑옷', None), ('紺屋の白袴', '염색집의 흰 바지', '염색집 흰 바지', None), ('喜劇の高靴', '희극의 굽 높은 신', '희극 굽 높은 신', None), ('孤高の岩靴', '고고한 바위 신발', '고고한 바위신', None), ('十六針ブーツ', '열여섯 바늘 부츠', '열여섯침 부츠', None), ('腰振る腕輪', '허리 흔드는 팔찌', '허리 흔들 팔찌', None),   # 장비 이름 한글 7자(이름 칸 94px — 하스피 11-29)
+            ('狩人のナイフ', '사냥꾼의 나이프', '사냥꾼 나이프', None), ('狩人のスーツ', '사냥꾼의 슈트', '사냥꾼 슈트', None), ('月影の剣', '달그림자의 검', '달그림자 검', None), ('月影の', '월영의 ', '달그림자 ', None), ('月影の胴', '달그림자 갑옷', '달그림자 흉갑', None), ('プラチナの杖', '플래티넘 지팡이', '백금 지팡이', None), ('馬鹿の腹巻', '바보의 배두렁이', '바보 배두렁이', None), ('月影の胴', '달그림자의 흉갑', '달그림자 흉갑', None), ('カツオブシ鎧', '가쓰오부시 갑옷', '가쓰오부시갑옷', None), ('紺屋の白袴', '염색집의 흰 바지', '염색집 흰 바지', None), ('喜劇の高靴', '희극의 굽 높은 신', '희극 굽 높은 신', None), ('孤高の岩靴', '고고한 바위 신발', '고고한 바위신', None), ('十六針ブーツ', '열여섯 바늘 부츠', '열여섯침 부츠', None), ('腰振る腕輪', '허리 흔드는 팔찌', '허리 흔들 팔찌', None),   # 장비 이름 한글 7자(이름 칸 94px — 하스피 11-29)
             ('雷神', '뇌신', '라이진', '雷神波'), ('火門', '화문', '카몬', None), ('火門', '가몬', '카몬', None),
             ('都来', '도래', '토라이', None), ('都来', '도라이', '토라이', None), ('都来', '트라이', '토라이', None),
             ('カルベ', '카르베', '카루베', None), ('カルベ', '칼베', '카루베', None), ('ドラクロア', '드라크루아', '드라크로아', None), ('ベラドンナ', '벨라도나', '벨라돈나', None),
             ('ラッキー', '러키', '럭키', None), ('オアハカ', '와하카', '오악사카', None),
             # 2차 검수(11-30): 이름표(메뉴·아이템) 또는 다수 표기로 통일
             ('奥義', '비기', '오의', None), ('真実の書', '진실의 책', '진실의 서', None), ('炎の石版', '불꽃 석판', '불꽃의 석판', None),
-            ('グット丸', '굿환', '굿토환', None), ('幸運クッキー', '행운의 쿠키', '행운 쿠키', None), ('玉すだれ', '구슬발', '구슬 주렴', None),
+            ('グット丸', '굿토환', '굿환', None), ('グット丸', '굿마루', '굿환', None), ('中華爆裂丸', '중화폭렬환', '중화 폭렬환', None), ('ダークドック', '다크 독', '다크 도그', None), ('ビックな銃', '빅한 총', '커다란 총', None), ('ベットの終了', '베트 종료', '베팅 종료', None), ('幸運クッキー', '행운의 쿠키', '행운 쿠키', None), ('玉すだれ', '구슬발', '구슬 주렴', None),
             ('ベア', '베이어', '베어', None), ('ネコ耳', '고양이귀', '고양이 귀', None), ('ダメージ', '데미지', '대미지', None),
             ('ミナヒーラ', '미나힐러', '미나힐라', None), ('雪割り桜', '설할앵', '설할 벚꽃', None)]
 NAME_RE = [('タマゴ', r'(?<![가-힣])알(?=[을이은도의만과와로 ,.!?…\\{]|$)', '달걀')]   # 알 = 낱말일 때만(알다 제외)
@@ -140,6 +140,7 @@ def main():
         for l in open(fp, encoding='utf-8').read().split(chr(10))[1:]:
             p = l.split(chr(9))
             if len(p) >= 3: FFSP[int(p[0])].append((p[1], int(p[2])))
+    NOSPACE = {int(x) for x in open(os.path.join(OUTR, 'item_nospace.txt'), encoding='utf-8').read().split() if x.isdigit()}
     ch = []; files = collections.OrderedDict(); stat = collections.Counter(); bad = []
     for f in sorted(glob.glob(os.path.join(SRC, '*.tsv'))):
         name = re.sub(r'_번역(?=\.tsv$)', '', os.path.basename(f)); rows = []
@@ -180,6 +181,7 @@ def main():
                 for _ in range(k): pos = t.find(g, pos + 1)
                 if pos >= 0:
                     a = t; t = t[:pos] + g.replace('{FF}', '{FF} ', 1) + t[pos + len(g):]; rec('{FF} 사이 띄어쓰기', a, t)
+            if i in NOSPACE and t: a = t; t = t.replace(' ', ''); rec('목록 이름 띄어쓰기 뺌', a, t)
             fb = font_bad(t) if t else []
             if fb: bad.append((i, '글꼴 밖 글자 %s' % ''.join(fb), t))
             rows.append((i, src, t, memo))
@@ -194,7 +196,7 @@ def main():
     print('바뀐 칸 %d' % len(ch)); [print('  %s %d' % kv) for kv in stat.most_common()]
     print('남은 문제 %d → work/review/fix_남은문제.tsv' % len(bad))
     if WRITE:
-        bk = os.path.join(ROOT, 'work', 'tsv_backup_' + time.strftime('%m%d_%H%M')); shutil.copytree(DST, bk)
+        bk = os.path.join(ROOT, 'work', 'tsv_backup_' + time.strftime('%m%d_%H%M%S')); shutil.copytree(DST, bk)
         for f in glob.glob(os.path.join(DST, 'tengai4_[0-9]*.tsv')): os.remove(f)
         for name, rows in files.items():
             with open(os.path.join(DST, name), 'w', encoding='utf-8') as fh:
